@@ -1,0 +1,50 @@
+# Maintainer: Tales A. Mendonça <talesam@gmail.com>
+
+pkgname=cinnamon-applet-cinnamenu
+_applet=Cinnamenu@json
+epoch=1
+pkgver=5.7
+pkgrel=1
+pkgdesc="A flexible menu with grid or list layout options, file browser and emoji search."
+arch=('any')
+url="https://cinnamon-spices.linuxmint.com/applets/view/322"
+license=('GPL-3.0-or-later')
+groups=('cinnamon-applets')
+depends=('cinnamon' 'gtk3' 'python-gobject')
+makedepends=('gettext')
+# The archive has no versioned address: a new upstream release changes the
+# checksum, and pkgver follows "version" in its metadata.json.
+source=("${_applet}-${pkgver}.zip::https://cinnamon-spices.linuxmint.com/files/applets/${_applet}.zip")
+sha256sums=('77883c2df0ab9c631f23c77ade1481b724ecd5494d69b4780630cded7569a1c5')
+
+prepare() {
+    cd "${srcdir}/${_applet}"
+
+    # The applet looks for its catalogs in the user's data directory, where
+    # the Cinnamon Spices installer puts them.
+    sed -i "s|GLib.get_user_data_dir() + '/locale'|'/usr/share/locale'|" 5.8/utils.js
+    grep -q "bindtextdomain('${_applet}', '/usr/share/locale')" 5.8/utils.js
+}
+
+build() {
+    cd "${srcdir}/${_applet}"
+
+    local po lang
+    for po in po/*.po; do
+        lang="${po##*/}"
+        lang="${lang%.po}"
+        mkdir -p "locale/${lang}/LC_MESSAGES"
+        msgfmt "$po" -o "locale/${lang}/LC_MESSAGES/${_applet}.mo"
+    done
+}
+
+package() {
+    cd "${srcdir}/${_applet}"
+
+    # Cinnamon picks the 4.0 or 5.8 directory by its own version, so the tree
+    # keeps its layout and the scripts keep their executable bit.
+    install -d "${pkgdir}/usr/share/cinnamon/applets/${_applet}" "${pkgdir}/usr/share"
+    cp -r --no-preserve=ownership 4.0 5.8 icons icon.png icon.svg metadata.json \
+        "${pkgdir}/usr/share/cinnamon/applets/${_applet}/"
+    cp -r --no-preserve=ownership locale "${pkgdir}/usr/share/"
+}
